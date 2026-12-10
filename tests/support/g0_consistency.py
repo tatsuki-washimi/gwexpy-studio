@@ -325,7 +325,7 @@ def assert_csv_worker_and_export(tmp_path: Path) -> None:
         from gwexpy.timeseries import TimeSeries
 
         oracle = _public_snapshot(
-            TimeSeries.read(csv_source, format="csv", name=TEST_NAME)
+            TimeSeries.read(csv_source, format="csv", name=TEST_NAME, config=None)
         )
         client = _client()
         try:

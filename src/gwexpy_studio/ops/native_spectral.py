@@ -60,7 +60,11 @@ def science_spectral(
         science_axis_match(left, right)
         if operation == "transfer_function":
             kwargs["mode"] = "steady"
-        outputs.append((key, getattr(left, operation)(right, **kwargs)))
+        result = getattr(left, operation)(right, **kwargs)
+        if operation == "transfer_function":
+            # GWexpy 0.3.0b1 can drop the units on the steady CSD/PSD ratio.
+            result.override_unit(right.unit / left.unit)
+        outputs.append((key, result))
     return science_rebuild(inputs["self"], outputs)
 
 

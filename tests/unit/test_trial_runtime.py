@@ -280,7 +280,7 @@ def test_normal_wheel_declares_gui_runtime_and_launcher(tmp_path: Path) -> None:
 
     assert "[gui_scripts]" in entry_points
     assert "gwexpy-studio = gwexpy_studio.ui.app:main" in entry_points
-    assert "Requires-Dist: PySide6-Essentials==6.11.2\n" in metadata
+    assert "Requires-Dist: PySide6-Essentials==6.9.3\n" in metadata
     assert 'extra == "gui"' not in metadata
 
 

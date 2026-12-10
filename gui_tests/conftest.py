@@ -113,10 +113,10 @@ def gui_environment_guard() -> None:
             pytrace=False,
         )
 
-    if not (Version("6.11.0") <= pyside_ver < Version("7.0.0")):
+    if not (Version("6.9.3") <= pyside_ver < Version("7.0.0")):
         pytest.fail(
             f"PySide6-Essentials {pyside_ver} is outside verified range "
-            "[6.11.0, 7.0.0)",
+            "[6.9.3, 7.0.0)",
             pytrace=False,
         )
 

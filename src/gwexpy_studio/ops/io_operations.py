@@ -19,6 +19,7 @@ def apply_data_read(inputs: Mapping[str, Any], params: Mapping[str, Any]) -> Any
         format=params.get("format"),
         args=params.get("args"),
         kwargs=params.get("kwargs"),
+        gwexpy_version=params.get("gwexpy_version"),
     )
 
 
@@ -28,7 +29,8 @@ def emit_data_read(context: Mapping[str, Any]) -> str:
     return (
         f"{context['variable']} = read_data({params['datatype']!r}, "
         f"{params['source']!r}, format={params.get('format')!r}, "
-        f"args={params.get('args', [])!r}, kwargs={params.get('kwargs', {})!r})"
+        f"args={params.get('args', [])!r}, kwargs={params.get('kwargs', {})!r}, "
+        f"gwexpy_version={params.get('gwexpy_version')!r})"
     )
 
 

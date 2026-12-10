@@ -27,6 +27,8 @@ def test_spectral_native_parity(operation):
     else:
         inputs["other"] = second
         expected = getattr(first, operation)(second, **params)
+        if operation == "transfer_function":
+            expected.override_unit(second.unit / first.unit)
     result = science_apply("timeseries." + operation, inputs, params)
     assert_native_equal(result, expected)
 
@@ -57,9 +59,10 @@ def test_pairwise_spectral_container_uses_matching_keys(operation):
     assert isinstance(result, FrequencySeriesDict)
     assert list(result) == ["a", "b"]
     for key in left:
-        assert_native_equal(
-            result[key], getattr(left[key], operation)(right[key], fftlength=2)
-        )
+        expected = getattr(left[key], operation)(right[key], fftlength=2)
+        if operation == "transfer_function":
+            expected.override_unit(right[key].unit / left[key].unit)
+        assert_native_equal(result[key], expected)
 
 
 @pytest.mark.contract("SIG-0063")
