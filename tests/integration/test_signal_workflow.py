@@ -29,7 +29,7 @@ def test_native_container_worker_analysis_write_and_export(tmp_path):
     app = AlphaController()
     try:
         app.start()
-        assert app.catalog_io("TimeSeriesDict", "read")["gwexpy_version"] == "0.2.0"
+        assert app.catalog_io("TimeSeriesDict", "read")["gwexpy_version"] == "0.3.0b1"
         request = {
             "datatype": "TimeSeriesDict",
             "paths": [str(source)],

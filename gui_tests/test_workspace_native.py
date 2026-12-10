@@ -158,7 +158,9 @@ assert str(result.unit) == sys.argv[5]
         window._flush_ui_checkpoint()
         _idle(window, qapp)
         assert window.grab().save(str(tmp_path / "workspace-restored.png"))
-        menu = window.menuBar().actions()[0].menu()
+        # PySide6 6.9 ties the returned menu wrapper to the action wrapper.
+        menu_action = window.menuBar().actions()[0]
+        menu = menu_action.menu()
         menu.popup(window.menuBar().mapToGlobal(window.menuBar().rect().bottomLeft()))
         qapp.processEvents()
         assert menu.grab().save(str(tmp_path / "workspace-file-menu.png"))
