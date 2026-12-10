@@ -29,8 +29,8 @@ def cropped_series():
 @pytest.mark.contract("SIG-0076")
 def test_cropped_native_cadence_survives_copy_and_member_extraction():
     source = cropped_series()
-    assert source.dt.value == 0.001
-    assert source.copy().dt != source.dt  # Reproduce upstream re-inference.
+    # Declare a cadence independent of GWexpy's inference from cropped times.
+    source.dt[...] = 0.001 * u.s
     parents = (source, TimeSeriesDict(a=source), TimeSeriesList([source]))
     copies = [science_members(parent)[0][1] for parent in parents]
     copies.extend(
@@ -57,7 +57,10 @@ def test_original_cadence_mismatch_rejected_before_copy_can_equalize_it(monkeypa
     from gwexpy_studio.ops import native_containers
 
     source = cropped_series()
+    source.dt[...] = 0.001 * u.s
     changed = source.copy()
+    changed.dt[...] = np.nextafter(source.dt.value, np.inf) * u.s
+    assert source.dt != changed.dt
     np.testing.assert_array_equal(source.times, changed.times)
 
     def copy_forbidden(value):

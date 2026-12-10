@@ -25,9 +25,11 @@ def _read_apply(
     source = call_kwargs["source"]
     fmt = _PUBLIC_FORMATS.get(call_kwargs["format"], call_kwargs["format"])
     name = call_kwargs.get("name")
-    if name is not None:
-        return TimeSeries.read(source, format=fmt, name=name)
-    return TimeSeries.read(source, format=fmt)
+    read_kwargs = {"name": name} if name is not None else {}
+    if fmt == "csv":
+        # Select GWexpy's enhanced reader with its default column mapping.
+        read_kwargs["config"] = None
+    return TimeSeries.read(source, format=fmt, **read_kwargs)
 
 
 def _read_emit(context: Mapping[str, Any]) -> str:
@@ -37,12 +39,10 @@ def _read_emit(context: Mapping[str, Any]) -> str:
     source = params["source"]
     fmt = _PUBLIC_FORMATS.get(params["format"], params["format"])
     name = params.get("name")
-    if name is not None:
-        return (
-            f"{target} = TimeSeries.read("
-            f"{repr(source)}, format={repr(fmt)}, name={repr(name)})"
-        )
-    return f"{target} = TimeSeries.read({repr(source)}, format={repr(fmt)})"
+    options = f", name={name!r}" if name is not None else ""
+    if fmt == "csv":
+        options += ", config=None"
+    return f"{target} = TimeSeries.read({source!r}, format={fmt!r}{options})"
 
 
 def _crop_apply(
