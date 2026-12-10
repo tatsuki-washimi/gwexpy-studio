@@ -225,6 +225,7 @@ def read_data(
     format: str | None = None,
     args: Sequence[Any] | None = None,
     kwargs: Mapping[str, Any] | None = None,
+    gwexpy_version: str | None = None,
 ) -> Any:
     """Read through a native class method without per-format implementations."""
     if not (isinstance(source, str) and source) and not (
@@ -252,6 +253,14 @@ def read_data(
         manifest.require(class_name, format, "read")
     if format:
         call_kwargs["format"] = format
+    if (
+        gwexpy_version == "0.2.0"
+        and class_name == "TimeSeries"
+        and format == "csv"
+        and not call_args
+    ):
+        # GWexpy 0.2.0 used the enhanced reader for these recorded CSV reads.
+        call_kwargs.setdefault("config", None)
     if class_name in ("SpectrogramDict", "SpectrogramList"):
         instance = cls()
         result = instance.read(source, *call_args, **call_kwargs)

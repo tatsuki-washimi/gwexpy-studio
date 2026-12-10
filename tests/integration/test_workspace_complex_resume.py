@@ -1,7 +1,8 @@
-"""Complex container analysis survives project reopening and standalone replay."""
+"""Workspace reopening and standalone replay preserve recorded analysis."""
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -12,6 +13,61 @@ import pytest
 from gwexpy.timeseries import TimeSeries, TimeSeriesDict
 
 from gwexpy_studio.application.workspace_controller import WorkspaceController
+from gwexpy_studio.export.python_exporter import export_python
+from gwexpy_studio.ops.io import read_data
+
+
+def test_restore_gwexpy_020_csv_with_header_and_no_read_options(tmp_path):
+    source = tmp_path / "series.csv"
+    source.write_text("time,value\n0,10\n1,20\n2,30\n", encoding="utf-8")
+    expected = [10, 20, 30]
+    path = tmp_path / "legacy.gwxproj"
+    c = WorkspaceController(recovery=False)
+    try:
+        # Record the project through normal intake, then restore the exact
+        # read parameters that GWexpy 0.2.0 saved for this file.
+        (obj,) = c.read_io(
+            c.inspect_io(
+                {
+                    "paths": [str(source)],
+                    "datatype": "TimeSeries",
+                    "format": "csv",
+                    "kwargs": {"skiprows": 1},
+                }
+            )
+        )
+        c.save_workspace(path)
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        saved["operations"][0]["params"].update(gwexpy_version="0.2.0", kwargs={})
+        path.write_text(json.dumps(saved), encoding="utf-8")
+
+        c.open_workspace(path)
+        c.restore_workspace(c.review_restore(), confirmed=True)
+        restored = c.fetch_member_preview_payload(obj.object_id).preview
+        np.testing.assert_array_equal(restored.values, expected)
+        np.testing.assert_array_equal(restored.x_coordinates, [0, 1, 2])
+        assert c.project.graph.operations[0].params == saved["operations"][0]["params"]
+
+        dumped = tmp_path / "restored.npy"
+        script = tmp_path / "replay.py"
+        script.write_text(
+            export_python(c.project, value_dumps={obj.object_id: dumped}),
+            encoding="utf-8",
+        )
+        completed = subprocess.run(
+            [sys.executable, str(script)],
+            cwd=tmp_path,
+            env={**os.environ, "MPLBACKEND": "Agg"},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert completed.returncode == 0, completed.stderr
+        np.testing.assert_array_equal(np.load(dumped, allow_pickle=False), expected)
+        with pytest.raises(ValueError, match="could not convert string 'time'"):
+            read_data("TimeSeries", str(source), format="csv", gwexpy_version="0.3.0b1")
+    finally:
+        c.finalize_workspace(clean=True)
 
 
 @pytest.mark.contract("WSP-0104")
