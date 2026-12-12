@@ -86,6 +86,27 @@ Projects use the .gwxproj extension.
 They record source references, operations, active state, view state, and scientific Undo/Redo position.
 Source data and computed arrays stay outside the project file.
 
+## Measure a vibration in the source build
+
+Load **Try Sample** through **Inspect / Review** and confirm the read. Select the
+original waveform in the source tree, then open **Operations → Amplitude, phase
+and frequency**. The sample is a unit-amplitude 16 Hz sine wave sampled at 256 Hz.
+
+- **Instantaneous Frequency** tracks changes in the oscillation rate. On the
+  sample, the trace should stay near 16 Hz. For a multitone recording, first
+  bandpass the component you want to track.
+- **Envelope** follows the amplitude in the input unit. **Instantaneous Phase**
+  shows the phase in radians or degrees, optionally unwrapped. Reflection
+  padding is specified in samples at each end.
+- **Lock In** measures a known carrier. On the original sample, enter **16 Hz**
+  and a stride of **250 ms**. With **amplitude** selected, expect four values
+  near one. Select **phase**, **I** or **Q** to inspect a different component.
+
+Each result appears as a new object. Select the original again to measure
+another quantity. The same operations accept time-series dictionaries, lists,
+matrices and individual channels. Save the project to retain the analysis
+history, or export Python to repeat the calculation.
+
 ## I/O availability
 
 Registered GWexpy formats are not automatically available in a trial build.

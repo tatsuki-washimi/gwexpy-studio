@@ -31,6 +31,21 @@ from .workspace_commands import (
 )
 
 CommandKind = Literal[
+    "comparison_psds",
+    "record_comparison_decision",
+    "peak_workspace",
+    "run_peak_fit",
+    "run_block_mean_psd",
+    "run_resonance_comparison",
+    "resonance_comparison_workspace",
+    "diagnosis_maps",
+    "run_coupling_diagnosis",
+    "run_diagnosis_block_psd",
+    "record_diagnosis_decision",
+    "record_fit_decision",
+    "selection_members",
+    "time_frequency_maps",
+    "compare_selections",
     "start",
     "inspect",
     "load",

@@ -18,7 +18,41 @@ FFT_FIELDS: tuple[Field, ...] = (
 FILTER_FIELDS: tuple[Field, ...] = (
     ("filtfilt", "Forward/backward (filtfilt)", "bool", True, None),
 )
+HILBERT_FIELDS: tuple[Field, ...] = (
+    ("pad", "Reflection padding per end [samples]", "integer", "0", None),
+)
+MEASUREMENT_NOTES = {
+    "timeseries.lock_in": (
+        "Measure a real signal against a fixed reference. Phase is in degrees. "
+        "Each point averages one stride. An incomplete final stride is dropped."
+    ),
+    "timeseries.envelope": "Track amplitude over time in the input unit.",
+    "timeseries.instantaneous_phase": "Track phase over time in radians or degrees.",
+    "timeseries.instantaneous_frequency": (
+        "Track frequency in Hz from the slope of the unwrapped phase. "
+        "For a signal with several tones, bandpass the component of interest first."
+    ),
+}
 OP_FIELDS: dict[str, tuple[Field, ...]] = {
+    "timeseries.lock_in": (
+        ("f0", "Reference frequency [Hz]", "quantity", "", "Hz"),
+        ("stride", "Averaging stride [s]", "quantity", "", "s"),
+        (
+            "component",
+            "Result",
+            "choice",
+            "amplitude",
+            ("amplitude", "phase", "I", "Q"),
+        ),
+    ),
+    "timeseries.envelope": HILBERT_FIELDS,
+    "timeseries.instantaneous_phase": HILBERT_FIELDS
+    + (
+        ("deg", "Show degrees", "bool", False, None),
+        ("unwrap", "Unwrap phase", "bool", False, None),
+    ),
+    "timeseries.instantaneous_frequency": HILBERT_FIELDS
+    + (("smooth", "Smoothing window [samples, optional]", "integer", "", None),),
     "arithmetic": (
         ("operator", "Operator", "choice", "+", ("+", "-", "*", "/", "**")),
         ("operand_mode", "Right operand", "choice", "data", ("data", "scalar")),

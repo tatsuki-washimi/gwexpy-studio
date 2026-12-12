@@ -97,6 +97,11 @@ class SignalController(SignalIOController, SignalPreviewController):
         """Apply a native operation to explicitly selected parents or members."""
         from ..ops.registry import REGISTRY
 
+        if op_name.startswith("selection.") or op_name == "fit.resonance":
+            raise OperationError(
+                "Use Compare spectral selections to bind named conditions",
+                code="invalid_operation",
+            )
         if op_name not in REGISTRY or op_name in {"data.read", "timeseries.read"}:
             raise OperationError(
                 f"Unknown operation {op_name!r}", code="invalid_operation"

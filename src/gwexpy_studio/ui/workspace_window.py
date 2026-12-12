@@ -169,9 +169,7 @@ class WorkspaceTools(SignalTools):
             return
         self._io_capability_ready = False
         self._capability_start_continuation = (continuation, redo)
-        self._dispatch_command(
-            "start", {}, pending_action="worker_capability_start"
-        )
+        self._dispatch_command("start", {}, pending_action="worker_capability_start")
 
     def _continue_after_worker_capabilities(self: Any) -> None:
         """Resume the requested launch route only after a validated snapshot arrives."""
@@ -566,6 +564,42 @@ class WorkspaceTools(SignalTools):
                 0, lambda: self._show_recovery_candidates(self._remaining_recoveries)
             )
 
+    def _edit_spectral_selections(self: Any, dialog: Any) -> None:
+        dialog.request = None
+        accepted = workspace_dialog(self, dialog.exec)
+        command, request = dialog.command, dialog.request
+        if (
+            accepted
+            and request is not None
+            and command
+            in {
+                "time_frequency_maps",
+                "diagnosis_maps",
+                "run_coupling_diagnosis",
+                "record_diagnosis_decision",
+                "run_diagnosis_block_psd",
+                "run_resonance_comparison",
+                "run_peak_fit",
+                "record_fit_decision",
+                "comparison_psds",
+                "record_comparison_decision",
+            }
+        ):
+            if self._dispatch_command(
+                command,
+                request,
+                pending_action=command,
+                pending_params={"editor": dialog},
+            ):
+                return
+        dialog.dispose()
+        if (
+            accepted
+            and request is not None
+            and command in {"compare_selections", "peak_workspace"}
+        ):
+            self._dispatch_command(command, request, pending_action=command)
+
     def _handle_workspace_result(self: Any, result: BridgeResult) -> bool:
         payload = result.payload if isinstance(result.payload, Mapping) else {}
         status = payload.get("workspace_status")
@@ -591,6 +625,7 @@ class WorkspaceTools(SignalTools):
             if self._after_busy:
                 QTimer.singleShot(0, self._continue_after_busy)
             return False
+        editor = (self._pending_params or {}).get("editor")
         self._clear_pending_command()
         if self._restore_progress is not None:
             with QSignalBlocker(self._restore_progress):
@@ -604,6 +639,12 @@ class WorkspaceTools(SignalTools):
                 result.error_code or "workspace_failed",
                 result.error_message or "Workspace command failed",
             )
+            if editor is not None:
+                if self._workspace_status.get("needs_restore"):
+                    editor.dispose()
+                else:
+                    editor.message.setText(result.error_message or "Calculation failed")
+                    self._edit_spectral_selections(editor)
             if kind == "open_project" and self._initial_project_path is not None:
                 self._initial_project_path = None
                 QTimer.singleShot(0, self.initialize_workspace)
@@ -611,6 +652,79 @@ class WorkspaceTools(SignalTools):
                 QTimer.singleShot(
                     0, lambda: self.review_restore(redo=kind == "redo_analysis")
                 )
+        elif kind == "selection_members":
+            from .selection_dialog import SelectionDialog
+
+            if "runs" in payload:
+                from .diagnosis_dialog import DiagnosisDialog
+
+                dialog = DiagnosisDialog(
+                    self._project, payload["source"], payload["members"], self
+                )
+                for run in payload.get("runs", []):
+                    dialog.display_ranking(run)
+            else:
+                dialog = SelectionDialog(
+                    self._project, payload["source"], payload["members"], self
+                )
+            self._edit_spectral_selections(dialog)
+        elif kind == "diagnosis_maps":
+            self._refresh_project_views(selected_object_id=self._current_object_id)
+            if editor is not None:
+                editor.display_maps(payload["diagnosis_maps"])
+                self._edit_spectral_selections(editor)
+        elif kind == "run_coupling_diagnosis":
+            self._refresh_project_views(selected_object_id=self._current_object_id)
+            if editor is not None:
+                editor.display_ranking(payload["diagnosis"])
+                self._edit_spectral_selections(editor)
+        elif kind == "record_diagnosis_decision":
+            if editor is not None:
+                editor.show_decisions(self._project.comparison_decisions)
+                self._edit_spectral_selections(editor)
+        elif kind in {"resonance_comparison_workspace", "run_diagnosis_block_psd"}:
+            if editor is not None:
+                editor.dispose()
+                self._current_object_id = payload["psd_id"]
+                self._current_member = None
+                self._refresh_project_views(selected_object_id=self._current_object_id)
+            from .diagnosis_dialog import ResonanceComparisonDialog
+
+            dialog = ResonanceComparisonDialog(
+                payload["comparison"], self._project, self
+            )
+            self._edit_spectral_selections(dialog)
+        elif kind == "run_resonance_comparison":
+            if editor is not None:
+                self._refresh_project_views(selected_object_id=self._current_object_id)
+                editor.display_comparison(payload["comparison"])
+                self._edit_spectral_selections(editor)
+        elif kind == "peak_workspace":
+            from .peak_dialog import PeakDialog
+
+            self._edit_spectral_selections(PeakDialog(payload["peak"], self))
+        elif kind in {"run_peak_fit", "record_fit_decision"}:
+            self._refresh_project_views(selected_object_id=self._current_object_id)
+            if editor is not None:
+                if kind == "run_peak_fit":
+                    editor.display_branches(
+                        payload["peak"]["branches"], payload["fit_id"]
+                    )
+                else:
+                    editor.show_decision(self._project.fit_decisions)
+                self._edit_spectral_selections(editor)
+        elif kind == "time_frequency_maps":
+            self._refresh_project_views(selected_object_id=self._current_object_id)
+            if editor is not None:
+                editor.display_maps(payload["maps"])
+                self._edit_spectral_selections(editor)
+        elif kind in {"comparison_psds", "record_comparison_decision"}:
+            if editor is not None:
+                if kind == "comparison_psds":
+                    editor.display_psds(payload["psds"])
+                else:
+                    editor.show_decisions(self._project.comparison_decisions)
+                self._edit_spectral_selections(editor)
         elif kind == "review_restore":
             self._review_restore_response(
                 payload.get("review", payload.get("restore_review", {}))
@@ -707,6 +821,8 @@ class WorkspaceTools(SignalTools):
                 if self._workspace_status.get("needs_restore")
                 else "Workspace updated"
             )
+            if kind == "compare_selections" and payload.get("outputs"):
+                self._open_selection_comparison()
             if kind == "save_project" and self._after_save:
                 change, self._after_save = self._after_save, None
                 if self._perform_document_change(*change) and change[0] == "exit":

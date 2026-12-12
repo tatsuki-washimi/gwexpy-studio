@@ -189,6 +189,7 @@ def export_python(
             "inputs": inputs_map,
             "params": norm_params,
             "details": details_by_op.get(op.op_id, {}),
+            "operation": op.operation_id,
         }
         if (
             op.operation_id == "timeseries.crop"
@@ -204,6 +205,10 @@ def export_python(
         line = spec.emit(context)
         lines.append(f"# {op.operation_id}")
         lines.append(line)
+        if op.outputs and (target_decision := project.fit_decisions.get(op.outputs[0])):
+            lines.append(f"{target_var}_decision = {dict(target_decision)!r}")
+        if op.outputs and (decision := project.comparison_decisions.get(op.outputs[0])):
+            lines.append(f"{target_var}_decision = {dict(decision)!r}")
 
     if selected_plots:
         lines.append("figures = {}")

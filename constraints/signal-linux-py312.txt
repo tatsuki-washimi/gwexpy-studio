@@ -24,6 +24,7 @@ h5py==3.16.0
 idna==3.19
 igwn-auth-utils==1.4.0
 igwn-segments==2.1.1
+iminuit==2.33.0
 iniconfig==2.3.0
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
@@ -35,6 +36,8 @@ mypy==2.3.1
 mypy_extensions==1.1.0
 numpy==2.5.2
 packaging==26.3
+EMD-signal==1.10.16
+PyWavelets==1.10.0
 pandas==3.0.5
 pathspec==1.1.1
 pillow==12.3.0

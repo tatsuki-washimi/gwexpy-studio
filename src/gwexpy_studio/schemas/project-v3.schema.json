@@ -85,6 +85,51 @@
     "history": {
       "$ref": "#/$defs/historyState"
     },
+    "fit_decisions": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/objectId"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "reason"],
+        "properties": {
+          "status": {"enum": ["adopted", "deferred"]},
+          "reason": {"type": "string", "pattern": "\\S"}
+        }
+      }
+    },
+    "comparison_decisions": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/objectId"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "reason"],
+        "properties": {
+          "status": {"enum": ["candidate", "deferred"]},
+          "reason": {"type": "string", "pattern": "\\S"}
+        }
+      }
+    },
+    "selections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "revision", "kind", "source", "name", "value"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "revision": {"type": "integer", "minimum": 1},
+          "source": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "kind": {"enum": ["time", "band", "channels"]},
+          "value": {"type": "array", "minItems": 2}
+        },
+        "if": {"properties": {"kind": {"const": "channels"}}},
+        "then": {"properties": {"value": {"uniqueItems": true, "items": {"type": "object"}}}},
+        "else": {"properties": {"value": {"maxItems": 2, "items": {"type": "number"}}}}
+      }
+    },
     "source_manifests": {
       "type": "object",
       "additionalProperties": {

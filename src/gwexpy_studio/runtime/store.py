@@ -136,6 +136,15 @@ def _summary(value: Any) -> dict[str, Any]:
         dtype = str(value.value.dtype)
         unit = str(value.unit) if getattr(value, "unit", None) is not None else None
     channel = getattr(value, "channel", None)
+    attrs = getattr(value, "attrs", None)
+    if isinstance(attrs, Mapping):
+        # Transform helpers attach JSON-safe provenance (method, axes, and
+        # validity-mask summary).  Keep it in the object reference as well as
+        # the execution record so previews and restored projects can explain a
+        # map without materializing its full native array.
+        for key, item in attrs.items():
+            if isinstance(key, str) and key not in metadata:
+                metadata[key] = deepcopy(item)
     return {
         "kind": cast(ObjectKind, kind),
         "shape": shape,

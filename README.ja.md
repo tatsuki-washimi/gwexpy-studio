@@ -79,6 +79,16 @@ projectは .gwxproj として保存します。
 projectにはsource reference、operation、active state、view state、scientific Undo/Redoの位置を保存します。
 元データと計算済みarrayはprojectの外に置きます。
 
+## ソース版で振動の強さと周波数を測る
+
+**Try Sample** から **Inspect / Review** を押し、読み込みを確定します。同梱波形はサンプリング周波数 256 Hz、振幅 1 の 16 Hz 正弦波です。ツリーで元波形を選び、**Operations → Amplitude, phase and frequency** を開きます。
+
+- **Instantaneous Frequency** は発振周波数の時間変化を表示します。サンプルでは約 16 Hz の水平線になります。複数の振動が重なる実測データでは、先に **Bandpass** で調べたい成分を選びます。
+- **Envelope** は入力と同じ単位で振幅の変化を表示します。**Instantaneous Phase** ではラジアンと度を選べます。位相を連続的に追うには **Unwrap phase** を有効にします。両端の反射パディングはサンプル数で指定します。
+- **Lock In** は既知の周波数成分を測ります。元波形で参照周波数に **16 Hz**、平均時間に **250 ms**、結果に **amplitude** を指定すると、振幅約 1 の測定点が 4 個得られます。位相（度）、同相成分 I、直交成分 Q も選べます。
+
+各結果は新しいオブジェクトとしてツリーに加わります。別の量を測るときは元波形を選び直してください。同じ操作を時系列の辞書・リスト・行列全体や個別チャンネルにも適用できます。解析履歴はプロジェクトに保存でき、計算を再実行する Python スクリプトも書き出せます。
+
 ## I/Oの利用可否
 
 GWexpyに登録されたformatが、trial buildで自動的に使えるとは限りません。

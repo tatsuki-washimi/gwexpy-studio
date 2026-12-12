@@ -24,7 +24,7 @@ from .models import (
     populate_member_items,
     populate_metadata_tree,
 )
-from .parameter_fields import FILTER_OPERATIONS, OP_FIELDS
+from .parameter_fields import FILTER_OPERATIONS, MEASUREMENT_NOTES, OP_FIELDS
 from .parameter_panel import ParameterPanel
 
 if TYPE_CHECKING:
@@ -91,17 +91,23 @@ class SignalTools(QMainWindow):
         self.include_writes_action.setChecked(False)
         file_menu.insertAction(self.close_action, self.include_writes_action)
         operation_menu.addSeparator()
+        self.selection_action = operation_menu.addAction("Compare spectral selections…")
+        self.selection_action.triggered.connect(self._open_selection_comparison)
         self.signal_actions: dict[str, QAction] = {}
         filters = operation_menu.addMenu("Filters")
+        measurements = operation_menu.addMenu("Amplitude, phase and frequency")
         for operation in OP_FIELDS:
             title = operation.removeprefix("timeseries.").replace("_", " ").title()
             action = QAction(title + "…", self)
             action.triggered.connect(
                 lambda _checked=False, op=operation: self.show_parameter_panel(op)
             )
-            (filters if operation in FILTER_OPERATIONS else operation_menu).addAction(
-                action
-            )
+            menu = operation_menu
+            if operation in FILTER_OPERATIONS:
+                menu = filters
+            elif operation in MEASUREMENT_NOTES:
+                menu = measurements
+            menu.addAction(action)
             self.signal_actions[operation] = action
         self.filter_response_action = QAction("Show Applied Filter Response…", self)
         self.filter_response_action.triggered.connect(self._show_applied_response)
@@ -113,6 +119,34 @@ class SignalTools(QMainWindow):
         if not hasattr(self, "signal_actions"):
             return
         selected = self._selected_object()
+        if hasattr(self, "scientific_diagnosis_action"):
+            self.scientific_diagnosis_action.setEnabled(
+                bool(
+                    available
+                    and selected
+                    and selected.kind
+                    in ("TimeSeriesDict", "TimeSeriesList", "TimeSeriesMatrix")
+                    and self._is_resident(selected.object_id)
+                )
+            )
+        if hasattr(self, "resonance_comparison_action"):
+            comparison_ready = bool(
+                available
+                and selected
+                and selected.kind in ("FrequencySeriesDict", "FrequencySeries")
+                and self._is_resident(selected.object_id)
+                and selected.produced_by
+                and any(
+                    op.op_id == selected.produced_by
+                    and op.operation_id
+                    in ("timeseries.block_psd", "fit.resonance_condition", "fit.resonance_compare")
+                    for op in self._project.graph.operations
+                )
+            )
+            self.resonance_comparison_action.setEnabled(comparison_ready)
+        self.selection_action.setEnabled(bool(available and selected and
+            selected.kind in ("TimeSeriesDict", "TimeSeriesList", "TimeSeriesMatrix")
+            and self._is_resident(selected.object_id)))
         selected_kind = (
             self._current_member.kind
             if self._current_member
@@ -143,6 +177,16 @@ class SignalTools(QMainWindow):
         ):
             if panel is not None:
                 panel.set_busy(not available)
+
+    def _open_selection_comparison(self) -> None:
+        """Load the selected recording's native member metadata off the GUI thread."""
+        selected = self._selected_object()
+        if selected is not None:
+            self._dispatch_command(
+                "selection_members",
+                {"source": selected.object_id},
+                pending_action="selection_members",
+            )
 
     def _object_handles(self) -> list[tuple[str, dict[str, Any]]]:
         handles: list[tuple[str, dict[str, Any]]] = []

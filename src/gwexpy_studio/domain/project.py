@@ -48,7 +48,83 @@ from .project_v2 import (
     record_dict,
 )
 from .project_v3 import history_from_dict, source_manifests_from_dict, validate_history
+from .selections import validate_selections
 from .sources import source_bindings_from_dict, validate_source_bindings
+
+
+def _validate_diagnosis_operation(project: "Project", operation: Any) -> None:
+    """Validate frozen S2 selections and candidate identity on a graph node."""
+
+    if set(operation.inputs) not in ({"self"}, {"self", "bruco"}):
+        raise ProjectFormatError(f"{operation.op_id}: invalid diagnosis inputs")
+    source = operation.inputs.get("self")
+    source_ref = next((obj for obj in project.objects if obj.object_id == source), None)
+    if source_ref is None or source_ref.kind != "TimeSeriesDict":
+        raise ProjectFormatError(f"{operation.op_id}: diagnosis source is not multichannel")
+    if operation.operation_id == "diagnosis.coupling":
+        bruco_id = operation.inputs.get("bruco")
+        bruco = project.graph.producer_of(bruco_id) if bruco_id else None
+        if bruco is None or bruco.operation_id != "diagnosis.bruco":
+            raise ProjectFormatError(f"{operation.op_id}: coupling is missing BruCo evidence")
+        if bruco.inputs.get("self") != source:
+            raise ProjectFormatError(f"{operation.op_id}: BruCo source mismatch")
+        if bruco.params.get("candidate_channel") != operation.params.get("candidate_channel"):
+            raise ProjectFormatError(f"{operation.op_id}: BruCo candidate mismatch")
+        if bruco.params != operation.params:
+            raise ProjectFormatError(f"{operation.op_id}: BruCo conditions mismatch")
+    selections = operation.params.get("selections")
+    if not isinstance(selections, Mapping) or set(selections) != {
+        "background",
+        "injection",
+        "band",
+        "channels",
+    }:
+        raise ProjectFormatError(f"{operation.op_id}: missing frozen diagnosis selections")
+    catalog = {
+        (record["id"], record["revision"]): record
+        for record in project.selections
+        if isinstance(record, Mapping)
+    }
+    expected_kinds = {
+        "background": "time",
+        "injection": "time",
+        "band": "band",
+        "channels": "channels",
+    }
+    for name, expected_kind in expected_kinds.items():
+        record = selections[name]
+        if not isinstance(record, Mapping):
+            raise ProjectFormatError(f"{operation.op_id}: invalid {name} selection")
+        identity = (record.get("id"), record.get("revision"))
+        if catalog.get(identity) != record:
+            raise ProjectFormatError(f"{operation.op_id}: {name} selection is not recorded")
+        if record.get("kind") != expected_kind or record.get("source") != source:
+            raise ProjectFormatError(f"{operation.op_id}: {name} selection ownership mismatch")
+    channels = selections["channels"].get("value")
+    if not isinstance(channels, list) or len(channels) < 2:
+        raise ProjectFormatError(f"{operation.op_id}: diagnosis needs target and candidate channels")
+    target = operation.params.get("target_channel")
+    candidate = operation.params.get("candidate_channel")
+    if not isinstance(target, str) or not isinstance(candidate, str) or target == candidate:
+        raise ProjectFormatError(f"{operation.op_id}: invalid diagnosis channel identity")
+
+    def selector_key(value: Any) -> str | None:
+        return value.get("key") if isinstance(value, Mapping) and set(value) == {"key"} else None
+
+    keys = [selector_key(item) for item in channels]
+    if keys[0] != target or candidate not in keys[1:] or any(key is None for key in keys):
+        raise ProjectFormatError(f"{operation.op_id}: candidate is outside channel Selection")
+    metadata = operation.params.get("channel_metadata", {})
+    if not isinstance(metadata, Mapping):
+        raise ProjectFormatError(f"{operation.op_id}: invalid channel metadata")
+    candidate_metadata = metadata.get(candidate)
+    if not isinstance(candidate_metadata, Mapping) or set(candidate_metadata) != {"role", "position"}:
+        raise ProjectFormatError(f"{operation.op_id}: candidate role/position metadata is required")
+    if any(
+        not isinstance(candidate_metadata[key], str) or not candidate_metadata[key].strip()
+        for key in ("role", "position")
+    ):
+        raise ProjectFormatError(f"{operation.op_id}: candidate role/position metadata is invalid")
 
 
 @dataclass(kw_only=True, slots=True)
@@ -71,6 +147,9 @@ class Project:
     history: HistoryState = field(default_factory=HistoryState)
     source_manifests: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     source_bindings: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    selections: tuple[dict[str, Any], ...] = ()
+    fit_decisions: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    comparison_decisions: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
 
     def validate(self) -> None:
         """Validate reference integrity across all aggregate members."""
@@ -82,6 +161,51 @@ class Project:
 
         validate_history(self)
         validate_source_bindings(self)
+        validate_selections(self, self.selections)
+        for oid, decision in self.fit_decisions.items():
+            fit = self.graph.producer_of(oid)
+            if (
+                oid not in materialized_object_ids
+                or fit is None
+                or fit.operation_id not in {
+                    "fit.resonance",
+                    "fit.resonance_compare",
+                    "fit.resonance_condition",
+                }
+                or set(decision) != {"status", "reason"}
+                or decision["status"] not in ("adopted", "deferred")
+                or not isinstance(decision["reason"], str)
+                or not decision["reason"].strip()
+            ):
+                raise ProjectFormatError(f"Invalid fit decision for {oid}")
+        for oid, decision in self.comparison_decisions.items():
+            band = self.graph.producer_of(oid)
+            spectrum = (
+                self.graph.producer_of(band.inputs["self"])
+                if band and band.operation_id == "selection.band"
+                else None
+            )
+            diagnostic = self.graph.producer_of(oid)
+            if (
+                oid not in materialized_object_ids
+                or (
+                    spectrum is None
+                    and (diagnostic is None or diagnostic.operation_id != "diagnosis.coupling")
+                )
+                or (
+                    spectrum is not None
+                    and spectrum.operation_id
+                    not in ("timeseries.coherence", "timeseries.transfer_function")
+                )
+                or set(decision) != {"status", "reason"}
+                or decision["status"] not in ("candidate", "deferred")
+                or not isinstance(decision["reason"], str)
+                or not decision["reason"].strip()
+            ):
+                raise ProjectFormatError(f"Invalid comparison decision for {oid}")
+        for operation in self.graph.operations:
+            if operation.operation_id in ("diagnosis.bruco", "diagnosis.coupling"):
+                _validate_diagnosis_operation(self, operation)
         source_manifests_from_dict(self.source_manifests)
         if not set(self.source_manifests) <= op_by_id.keys():
             raise ProjectFormatError("source_manifests: unknown operation ID")
@@ -291,6 +415,21 @@ class Project:
                     "history": record_dict(self.history),
                     "source_manifests": record_dict(self.source_manifests),
                     "source_bindings": record_dict(self.source_bindings),
+                    **(
+                        {"fit_decisions": record_dict(self.fit_decisions)}
+                        if self.fit_decisions
+                        else {}
+                    ),
+                    **(
+                        {"comparison_decisions": record_dict(self.comparison_decisions)}
+                        if self.comparison_decisions
+                        else {}
+                    ),
+                    **(
+                        {"selections": record_dict(self.selections)}
+                        if self.selections
+                        else {}
+                    ),
                 }
                 if self.schema_version >= 3
                 else {}
@@ -313,7 +452,14 @@ class Project:
             _TOP_LEVEL_KEYS
             | ({"activities"} if value.get("schema_version") in (2, 3) else set())
             | (
-                {"history", "source_manifests", "source_bindings"}
+                {
+                    "history",
+                    "source_manifests",
+                    "source_bindings",
+                    "selections",
+                    "fit_decisions",
+                    "comparison_decisions",
+                }
                 if value.get("schema_version") == 3
                 else set()
             )
@@ -578,6 +724,17 @@ class Project:
 
         project = cls(
             schema_version=3,
+            fit_decisions=_require_dict_of_dict(value, "fit_decisions", "")
+            if "fit_decisions" in value
+            else {},
+            comparison_decisions=_require_dict_of_dict(
+                value, "comparison_decisions", ""
+            )
+            if "comparison_decisions" in value
+            else {},
+            selections=tuple(_require_list(value, "selections", ""))
+            if "selections" in value
+            else (),
             project_id=project_id,
             created=created,
             modified=modified,

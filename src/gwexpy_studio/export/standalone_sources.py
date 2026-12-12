@@ -12,9 +12,14 @@ _NATIVE_SOURCE_ORDER = (
     "native_containers",
     "native_arithmetic",
     "native_results",
+    "native_diagnosis",
+    "native_peak",
+    "native_psd",
     "native_filters",
     "native_spectral",
+    "native_measurements",
     "native_selection",
+    "native_time_frequency",
 )
 
 

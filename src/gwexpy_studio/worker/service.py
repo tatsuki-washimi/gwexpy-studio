@@ -79,7 +79,16 @@ class DefaultRegistry:
                     "python": platform.python_version(),
                     **{
                         name: version(name)
-                        for name in ("gwexpy", "gwpy", "numpy", "scipy", "astropy")
+                        for name in (
+                            "gwexpy",
+                            "gwpy",
+                            "numpy",
+                            "scipy",
+                            "astropy",
+                            "iminuit",
+                            "PyWavelets",
+                            "EMD-signal",
+                        )
                     },
                 },
             }

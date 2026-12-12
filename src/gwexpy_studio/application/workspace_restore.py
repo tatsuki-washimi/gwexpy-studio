@@ -22,7 +22,16 @@ from .workspace_document import WorkspaceDocument, detached, document_digest
 def scientific_versions() -> dict[str, str]:
     """Read distribution versions without importing science libraries."""
     result = {}
-    for name in ("gwexpy", "gwpy", "numpy", "scipy", "astropy"):
+    for name in (
+        "gwexpy",
+        "gwpy",
+        "numpy",
+        "scipy",
+        "astropy",
+        "iminuit",
+        "PyWavelets",
+        "EMD-signal",
+    ):
         try:
             result[name] = version(name)
         except PackageNotFoundError:

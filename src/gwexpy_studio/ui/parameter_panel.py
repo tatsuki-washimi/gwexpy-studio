@@ -25,6 +25,7 @@ from .parameter_fields import (
     ARITHMETIC_IDS,
     BINARY_OPERATIONS,
     FILTER_OPERATIONS,
+    MEASUREMENT_NOTES,
     OP_FIELDS,
     field_value,
     make_field,
@@ -220,7 +221,9 @@ class ParameterPanel(QDialog):
         self.preview_button.setVisible(self.operation in FILTER_OPERATIONS)
         self.preview_button.setEnabled(not self._busy)
         self.apply_button.setEnabled(not self._busy)
-        if self.operation in FILTER_OPERATIONS:
+        if self.operation in MEASUREMENT_NOTES:
+            self.note.setText(MEASUREMENT_NOTES[self.operation])
+        elif self.operation in FILTER_OPERATIONS:
             self.note.setText(
                 "Steady response; edge transients are excluded. "
                 "Preview does not add History."

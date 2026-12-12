@@ -5,12 +5,59 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+import numpy as np
+
 from .native_containers import (
+    science_axis_match,
     science_copy,
     science_kind,
     science_map,
     science_members,
 )
+from .native_results import ScientificResult
+
+
+def selected_slice(
+    kind: str, inputs: Mapping[str, Any], params: Mapping[str, Any]
+) -> ScientificResult:
+    """Resolve named boundaries on native coordinates and retain slice evidence."""
+    series = inputs["self"]
+    selection = params[kind]
+    low, high = selection["value"]
+    if kind == "time":
+        if "reference" in inputs:
+            science_axis_match(inputs["reference"], series)
+        axis = series.times.to_value("s")
+        if not len(axis) or low < axis[0] or high > series.span[1]:
+            raise ValueError(
+                f"{selection['name']}: interval outside the recorded time span"
+            )
+    else:
+        axis = series.frequencies.to_value("Hz")
+    if not np.all(np.isfinite(axis)) or not np.all(axis[1:] > axis[:-1]):
+        raise ValueError(
+            f"{selection['name']}: expected strictly increasing coordinates"
+        )
+    start = int(np.searchsorted(axis, low, side="left"))
+    stop = int(np.searchsorted(axis, high, side="left" if kind == "time" else "right"))
+    if start >= stop:
+        raise ValueError(f"{selection['name']}: no samples or bins in selection")
+    result = series[start:stop].copy()
+    details = {
+        "indices": [start, stop],
+        "first": float(axis[start]),
+        "last": float(axis[stop - 1]),
+    }
+    if kind == "band":
+        result.name = params["label"]
+        mean = float(
+            np.mean(
+                np.abs(result.value) if np.iscomplexobj(result.value) else result.value
+            )
+        )
+        if np.isfinite(mean):
+            details["band_mean"] = mean
+    return ScientificResult(value=result, details=details)
 
 
 def native_extract(value: Any, selector: Mapping[str, Any]) -> Any:

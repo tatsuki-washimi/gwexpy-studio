@@ -43,7 +43,16 @@ def test_worker_execution_records_actual_installed_environment():
         }
     )
     assert response["environment"]["python"] == platform.python_version()
-    for package in ("gwexpy", "gwpy", "numpy", "scipy", "astropy"):
+    for package in (
+        "gwexpy",
+        "gwpy",
+        "numpy",
+        "scipy",
+        "astropy",
+        "iminuit",
+        "PyWavelets",
+        "EMD-signal",
+    ):
         assert response["environment"][package] == importlib.metadata.version(package)
 
 

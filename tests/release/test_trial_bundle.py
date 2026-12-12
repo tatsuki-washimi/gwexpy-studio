@@ -20,6 +20,9 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 _M2_RUNTIME_REQUIREMENTS = (
     "PySide6-Essentials==6.9.3",
     "gwexpy==0.3.0b1",
+    "iminuit>=2.30,<3",
+    "PyWavelets>=1.7,<2",
+    "EMD-signal>=1.6,<2",
     "gwpy<5.0.0,>=4.0.0",
     "numpy<3.0.0,>=2.0.0",
     "scipy<2.0.0,>=1.15.0",

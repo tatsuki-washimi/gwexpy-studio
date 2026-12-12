@@ -192,6 +192,24 @@ class MainWindow(TrialSupportTools, WorkspaceTools):
         self.spectrogram_action.triggered.connect(self._on_spectrogram_action)
         operation_menu.addAction(self.spectrogram_action)
 
+        self.scientific_diagnosis_action = QAction(
+            "&S2 Scientific Diagnosis...", self
+        )
+        self.scientific_diagnosis_action.setObjectName("s2-scientific-diagnosis")
+        self.scientific_diagnosis_action.triggered.connect(
+            self._on_scientific_diagnosis_action
+        )
+        operation_menu.addAction(self.scientific_diagnosis_action)
+
+        self.resonance_comparison_action = QAction(
+            "S2 Fit Condition Comparison...", self
+        )
+        self.resonance_comparison_action.setObjectName("s2-fit-condition-comparison")
+        self.resonance_comparison_action.triggered.connect(
+            self._on_resonance_comparison_action
+        )
+        operation_menu.addAction(self.resonance_comparison_action)
+
         self._operation_actions = (
             self.crop_action,
             self.detrend_action,
@@ -573,6 +591,42 @@ class MainWindow(TrialSupportTools, WorkspaceTools):
 
     def _on_spectrogram_action(self) -> None:
         self._show_operation_dialog(SpectrogramDialog, "timeseries.spectrogram")
+
+    def _on_scientific_diagnosis_action(self) -> None:
+        """Open the S2 editor for the selected multichannel source."""
+        selected = self._selected_object()
+        if selected is None or selected.kind not in {
+            "TimeSeriesDict",
+            "TimeSeriesList",
+            "TimeSeriesMatrix",
+        }:
+            self._show_error(
+                "diagnosis_unavailable",
+                "Select a multichannel TimeSeries (or open the S2 mock) first",
+            )
+            return
+        self._dispatch_command(
+            "selection_members",
+            {"source": selected.object_id, "diagnosis": True},
+            pending_action="selection_members",
+        )
+
+    def _on_resonance_comparison_action(self) -> None:
+        selected = self._selected_object()
+        if selected is None or selected.kind not in {
+            "FrequencySeriesDict",
+            "FrequencySeries",
+        }:
+            self._show_error(
+                "comparison_unavailable",
+                "Select a block-mean PSD (FrequencySeriesDict) first",
+            )
+            return
+        self._dispatch_command(
+            "resonance_comparison_workspace",
+            {"psd": selected.object_id},
+            pending_action="resonance_comparison_workspace",
+        )
 
     def _on_export_action(self) -> None:
         if not self.export_action.isEnabled():

@@ -131,6 +131,9 @@ def test_workspace_version_change_recomputes_and_keeps_previous_execution(
         before = c.project.executions[0]
         review = execute_workspace_command(c, "review_restore", {})["review"]
         assert review["environment_differences"]["gwexpy"]["recorded"] == "0.1.0"
+        assert "iminuit" in review["environment"]
+        assert "PyWavelets" in review["environment"]
+        assert "EMD-signal" in review["environment"]
         result = execute_workspace_command(
             c, "restore_project", {"review": review, "confirmed": True}
         )

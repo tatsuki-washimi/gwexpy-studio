@@ -16,6 +16,34 @@ from .native_containers import (
 )
 
 
+def fixed_q_map(
+    operation: str, inputs: Mapping[str, Any], params: Mapping[str, Any]
+) -> Any:
+    """Compute a median-normalized, fixed-Q energy map on the native usable band."""
+    from gwexpy.spectrogram import Spectrogram
+
+    series = inputs["self"]
+    q = params["q"]
+    if q <= 0 or params["time_bins"] < 4 or params["frequency_bins"] < 2:
+        raise ValueError(
+            "Q must be positive and the interpolation grid must span multiple bins"
+        )
+    duration = float(series.duration.to_value("s"))
+    rate = float(series.sample_rate.to_value("Hz"))
+    result = series.q_transform(
+        qrange=(q, q),
+        norm="median",
+        whiten=False,
+        tres=max(1 / rate, duration / params["time_bins"]),
+        fres=rate / (2 * params["frequency_bins"]),
+    )
+    # GWexpy 0.3.0b1 inherits this method from GWpy. Retain GWexpy leaf I/O.
+    energy = result.view(Spectrogram)
+    energy.q = result.q
+    energy.name = f"{series.name or 'Signal'} Q-transform energy"
+    return energy
+
+
 def science_fft_kwargs(series: Any, params: Mapping[str, Any]) -> dict[str, Any]:
     """Validate seconds-based segment parameters without changing defaults."""
     if science_kind(series) != "TimeSeries":
